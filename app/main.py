@@ -15,8 +15,9 @@ def service_connection(key, mask):
     connection = key.fileobj
     try:
         data = connection.recv(1024)
+        length = len(data)
         if data:
-            connection.sendall(b"+PONG\r\n")
+            connection.sendall(f"${length}\r\n".encode() + data + b"\r\n")
         else:
             sel.unregister(connection)
             connection.close()
