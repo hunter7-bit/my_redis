@@ -3,6 +3,7 @@ import selectors
 
 #1 Initialize the best selector for the current OS
 sel = selectors.DefaultSelector()
+store = {}
 
 def parse_resp(data: bytes) -> list[bytes]:
     args = []
@@ -35,7 +36,7 @@ def service_connection(key, mask):
             if not args:
                 connection.sendall(b"-Error: No command received\r\n")
                 return
-            dict ={}
+            
             command = args[0].upper()
             if command == b"PING":
                 connection.sendall(b"+PONG\r\n")
@@ -43,11 +44,11 @@ def service_connection(key, mask):
                 msg = args[1]
                 connection.sendall(f"${len(msg)}\r\n".encode() + msg + b"\r\n")
             elif command == b"SET" and len(args) > 2:
-                dict[args[1]] = args[2]
+                store[args[1]] = args[2]
                 connection.sendall(b"+OK\r\n")
             elif command == b"GET" and len(args) > 1:
-                if args[1] in dict:
-                    connection.sendall(f"${len(dict[args[1]])}\r\n".encode() + dict[args[1]] + b"\r\n")
+                if args[1] in store:
+                    connection.sendall(f"${len(store[args[1]])}\r\n".encode() + store[args[1]] + b"\r\n")
                 else:
                     connection.sendall(b"$-1\r\n")
         else:
