@@ -1,9 +1,11 @@
 import socket  # noqa: F401
 import selectors
+import time
 
 #1 Initialize the best selector for the current OS
 sel = selectors.DefaultSelector()
 store = {}
+exp = {}
 
 def parse_resp(data: bytes) -> list[bytes]:
     args = []
@@ -40,17 +42,30 @@ def service_connection(key, mask):
             command = args[0].upper()
             if command == b"PING":
                 connection.sendall(b"+PONG\r\n")
+            
             elif command == b"ECHO" and len(args) > 1:
                 msg = args[1]
                 connection.sendall(f"${len(msg)}\r\n".encode() + msg + b"\r\n")
+            
             elif command == b"SET" and len(args) > 2:
                 store[args[1]] = args[2]
+                if len(args) > 3 and args[-2].upper() == b"EX":
+                    exp[args[1]] = int(time.time()*1000) + int(args[-1])*1000
+
+                elif len(args) > 3 and args[-2].upper() == b"PX":
+                    exp[args[1]] = int(time.time()*1000) + int(args[-1])
+                
+                exp[args[1]] = None if args[1] not in exp else exp[args[1]]
                 connection.sendall(b"+OK\r\n")
+
             elif command == b"GET" and len(args) > 1:
-                if args[1] in store:
+                if args[1] in store and (args[1] not in exp or time.time() < exp[args[1]]):
                     connection.sendall(f"${len(store[args[1]])}\r\n".encode() + store[args[1]] + b"\r\n")
                 else:
+                    store.pop(args[1])
+                    exp.pop(args[1])
                     connection.sendall(b"$-1\r\n")
+            
         else:
             sel.unregister(connection)
             connection.close()
