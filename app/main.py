@@ -4,6 +4,20 @@ import selectors
 #1 Initialize the best selector for the current OS
 sel = selectors.DefaultSelector()
 
+def parse_resp(data: bytes) -> list[bytes]:
+    args = []
+    i = data.find(b"\r\n")+2
+    while i <len(data):
+        if data[i : i + 1] == b"$":
+            crlf = data.find(b"\r\n", i)
+            str_len = int(data[i + 1 : crlf])
+            start = crlf + 2
+            args.append(data[start : start + str_len])
+            i = start + str_len + 2
+        else:
+            break
+    return args
+
 def accept_connection(server_socket):
     connection, address = server_socket.accept()
     print(f"Accepted connection from {address}")
@@ -15,9 +29,18 @@ def service_connection(key, mask):
     connection = key.fileobj
     try:
         data = connection.recv(1024)
-        length = len(data)
+        
         if data:
-            connection.sendall(f"${length}\r\n".encode() + data + b"\r\n")
+            args = parse_resp(data)
+            if not args:
+                connection.sendall(b"-Error: No command received\r\n")
+                return
+            command = args[0].upper()
+            if command == b"PING":
+                connection.sendall(b"+PONG\r\n")
+            elif command == b"ECHO" and len(args) > 1:
+                msg = args[1]
+                connection.sendall(f"${len(msg)}\r\n".encode() + msg + b"\r\n")
         else:
             sel.unregister(connection)
             connection.close()
