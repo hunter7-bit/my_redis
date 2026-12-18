@@ -41,6 +41,15 @@ def service_connection(key, mask):
             elif command == b"ECHO" and len(args) > 1:
                 msg = args[1]
                 connection.sendall(f"${len(msg)}\r\n".encode() + msg + b"\r\n")
+            elif command == b"SET" and len(args) > 2:
+                # Here you would normally store the key-value pair in a database or in-memory store
+                connection.sendall(b"+OK\r\n")
+            elif command == b"GET" and len(args) > 1:
+                if len(args) <=2 :
+                    # Here you would normally retrieve the value from a database or in-memory store
+                    connection.sendall(b"$-1\r\n")  # Simulating a key not found
+                else:
+                    connection.sendall(f"${len(args[2])}\r\n".encode() + args[2] + b"\r\n")
         else:
             sel.unregister(connection)
             connection.close()
